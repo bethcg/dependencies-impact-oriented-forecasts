@@ -109,10 +109,10 @@ dependencies:
       - mypy==1.20.2
       - mypy-extensions==1.1.0
       - netcdf4==1.7.4
-      - numpy==1.26.*
+      - numpy==1.26.4
       - orjson==3.11.9
       - packaging==26.2
-      - pandas>=2.2,<3
+      - pandas==2.3.3
       - partd==1.4.2
       - pathspec==1.1.1
       - pdbufr==0.14.2
@@ -171,3 +171,26 @@ dependencies:
       - zipp==4.1.0
       # --- climada (not managed by Poetry; installed from source as in environment.yml) ---
       - git+https://github.com/CLIMADA-project/climada_python.git@develop
+variables:
+  # eccodes-cosmo-resources-python locates its bundled GRIB definitions via
+  # `sysconfig.get_path("data")`, which resolves to sys.prefix of whatever
+  # interpreter is running. In this Renku session that's the poetry-managed
+  # `.venv` (layered on top of this conda env with --system-site-packages),
+  # not the conda env this package is actually installed into - so the
+  # lookup always points at a path that doesn't exist:
+  # .venv/share/eccodes-cosmo-resources/definitions.
+  #
+  # Setting ECCODES_DEFINITION_PATH bypasses that broken lookup entirely
+  # (see meteodatalab.data_source.grib_def_ctx(), which skips its own path
+  # resolution whenever this variable is already set in the environment).
+  # The value below is exactly what that resolution would produce if it
+  # worked: the real, on-disk cosmo resources dir, plus eccodes' own
+  # built-in ("/MEMFS/...") definitions for everything else.
+  #
+  # Caveat: the first path is a Cloud Native Buildpack layer path
+  # (<buildpack-id>/<layer-name>), stable for as long as Renku uses
+  # paketo-buildpacks/conda-env-update with its current layer name. If a
+  # buildpack upgrade changes it, this will need updating - confirm by
+  # running `python -c "import eccodes_cosmo_resources as e; print(e.get_definitions_path())"`
+  # in a fresh session and comparing to the path below.
+  ECCODES_DEFINITION_PATH: "/layers/paketo-buildpacks_conda-env-update/conda-env/share/eccodes-cosmo-resources/definitions:/MEMFS/definitions"
